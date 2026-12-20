@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}</style>
+<title>Cinco Ligas</title>
+<meta name="claude:search" content="Marcador de fútbol con la clasificación y los partidos de LaLiga, Premier League, Serie A, Bundesliga y Ligue 1. Se elige una liga y se ve la tabla, los partidos en juego, los próximos con probabilidad de victoria y los últimos resultados. Aspecto de marcador de estadio, en claro y oscuro. Se parece a una app de resultados en directo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: marcador de estadio. Cabecera con nombre y hora de los datos, franja "en juego" arriba, pestañas por liga, y debajo tabla y partidos (dos columnas en ancho, conmutador en móvil). */
+:root {
+  --bg: #eef1ed;
+  --surface: #f9fbf8;
+  --fg: #101a14;
+  --muted: #566559;
+  --line: #d3dbd2;
+  --accent: #0e7a47;
+  --live: #c7301d;
+  --on-accent: #ffffff;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1310;
+    --surface: #131c17;
+    --fg: #e8efe9;
+    --muted: #8fa196;
+    --line: #25332b;
+    --accent: #3fcf8e;
+    --live: #ff6b57;
+    --on-accent: #07130d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1310;
+  --surface: #131c17;
+  --fg: #e8efe9;
+  --muted: #8fa196;
+  --line: #25332b;
+  --accent: #3fcf8e;
+  --live: #ff6b57;
+  --on-accent: #07130d;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Cabecera */
+.head { display: flex; flex-direction: column; gap: 4px; }
+.brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.6rem, 9vw, 4.2rem);
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  margin: 0;
+}
+.stamp { color: var(--muted); font-size: 0.85rem; margin: 0; max-width: 62ch; }
+.stamp strong { color: var(--fg); font-weight: 600; }
+
+/* Franja en juego */
+.band h2, .sec h3 {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  margin: 0;
+}
+.band h2 { font-size: 1.05rem; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--live); flex: none; }
+.live-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px; }
+.live-card {
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  cursor: pointer;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.live-card:hover { border-color: var(--accent); }
+.live-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.live-meta .min { color: var(--live); font-weight: 600; }
+.live-row { display: flex; justify-content: space-between; gap: 8px; font-weight: 500; }
+.live-row b { font-family: var(--font-display); font-size: 1.25rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+/* Pestañas de liga */
+.leagues { display: flex; flex-wrap: wrap; gap: 8px; }
+.league-tab {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.league-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.league-tab:not([aria-selected="true"]):hover { border-color: var(--accent); }
+
+.league-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.league-head h2 { font-family: var(--font-display); font-size: 2rem; text-transform: uppercase; margin: 0; letter-spacing: 0.02em; }
+.league-head span { color: var(--muted); font-size: 0.9rem; }
+
+/* Conmutador móvil */
+.seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; width: 100%; }
+.seg button { flex: 1; background: transparent; border: 0; padding: 9px 8px; cursor: pointer; font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+
+.panels { display: grid; gap: 22px; }
+.panel { min-width: 0; }
+.panel.is-off { display: none; }
+@media (min-width: 900px) {
+  .panels { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; gap: 28px; }
+  .seg { display: none; }
+  .panel.is-off { display: block; }
+}
+.sec { margin-bottom: 22px; }
+.sec h3 { font-size: 1.1rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.sec h3.live-title { color: var(--live); }
+.hint { color: var(--muted); font-size: 0.78rem; margin: 0 0 8px; }
+
+/* Clasificación */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 6px; text-align: right; white-space: nowrap; }
+th { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border-bottom: 1px solid var(--line); }
+td { border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th:nth-child(2), td:nth-child(2) { text-align: left; white-space: normal; width: 100%; min-width: 7.5rem; }
+th:first-child, td:first-child { text-align: center; width: 2.2rem; padding-left: 8px; }
+th:last-child, td:last-child { padding-right: 12px; }
+td.pts { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; }
+td.pos { color: var(--muted); }
+tr.top td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+tr.bot td:first-child { box-shadow: inset 4px 0 0 var(--live); }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0 0; font-size: 0.78rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+
+/* Partidos */
+.day { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 14px 0 6px; }
+.day:first-of-type { margin-top: 0; }
+.matches { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.m { padding: 9px 12px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 3.1rem minmax(0, 1fr) 3.6rem minmax(0, 1fr); gap: 4px 8px; align-items: center; }
+.m:last-child { border-bottom: 0; }
+.m .t { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.m.live .t { color: var(--live); font-weight: 600; }
+.m .h { text-align: right; font-weight: 500; }
+.m .a { text-align: left; font-weight: 500; }
+.m .s { text-align: center; font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.m.sched .s { color: var(--muted); font-weight: 500; }
+.m .win { font-weight: 700; }
+.prob { grid-column: 2 / 5; display: flex; flex-direction: column; gap: 3px; }
+.bar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; gap: 2px; }
+.bar span { display: block; height: 100%; }
+.bar .ph { background: var(--accent); }
+.bar .pd { background: var(--line); }
+.bar .pa { background: var(--fg); opacity: 0.55; }
+.prob small { font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; }
+
+.note { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--line); padding-top: 14px; max-width: 70ch; }
+.note p { margin: 0 0 6px; }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <h1 class="brand">Cinco Ligas</h1>
+    <p class="stamp">Datos del <strong>domingo 20 de diciembre de 2026, 16:20</strong> (hora de Madrid). Es una muestra con datos fijos de ese momento: los partidos en juego se quedan en el minuto que tenían.</p>
+  </header>
+
+  <section class="band" id="band" aria-label="Partidos en juego"></section>
+
+  <nav class="leagues" id="tabs" role="tablist" aria-label="Ligas"></nav>
+
+  <div class="league-head"><h2 id="lname"></h2><span id="lcountry"></span></div>
+
+  <div class="seg" id="seg" role="group" aria-label="Vista">
+    <button type="button" data-v="table" aria-pressed="true">Clasificación</button>
+    <button type="button" data-v="matches" aria-pressed="false">Partidos</button>
+  </div>
+
+  <div class="panels">
+    <section class="panel" id="p-table" aria-label="Clasificación"></section>
+    <section class="panel is-off" id="p-matches" aria-label="Partidos"></section>
+  </div>
+
+  <footer class="note">
+    <p>Esta muestra incluye la clasificación (partidos jugados, ganados, empatados, perdidos y puntos) y los partidos de cinco ligas. Faltan los goles a favor y en contra, los goleadores y el resto de ligas del mundo: dependen de la fuente de datos que se conecte.</p>
+    <p>La probabilidad de victoria de los próximos partidos es una estimación del proveedor de datos, no un resultado.</p>
+  </footer>
+</div>
+
+<script>
+/* Datos: [local, ganados, empatados, perdidos, puntos] por equipo, en orden de clasificación */
+const LEAGUES = [
+  {
+    id: 'laliga', name: 'LaLiga', country: 'España',
+    teams: {BAR:'Barcelona',RMA:'Real Madrid',ATM:'Atlético',BET:'Betis',SEV:'Sevilla',VIL:'Villarreal',RSO:'Real Sociedad',ATH:'Athletic',ESP:'Espanyol',ALA:'Alavés',RVC:'Rayo Vallecano',RAC:'Racing',DEP:'Deportivo',OSA:'Osasuna',VCF:'Valencia',RCC:'Celta',LEV:'Levante',GET:'Getafe',ELC:'Elche',MCF:'Málaga'},
+    table: [['BAR',17,0,1,51],['RMA',13,1,3,40],['ATM',11,3,4,36],['BET',9,4,3,31],['SEV',8,5,4,29],['VIL',8,3,6,27],['RSO',8,1,9,25],['ATH',6,6,4,24],['ESP',5,6,6,21],['ALA',5,6,5,21],['RVC',6,3,8,21],['RAC',6,3,8,21],['DEP',4,7,5,19],['OSA',5,4,8,19],['VCF',4,5,8,17],['RCC',2,9,6,15],['LEV',2,7,7,13],['GET',3,4,9,13],['ELC',2,6,8,12],['MCF',0,5,12,5]],
+    games: [
+      ['L','2026-12-20','16:15','RCC','ATM',0,0,"4'"],
+      ['S','2026-12-20','18:30','ALA','ELC',0,0,[52.6,25.8,21.6]],
+      ['S','2026-12-20','18:30','GET','LEV',0,0,[41.6,29.5,28.9]],
+      ['S','2026-12-20','21:00','DEP','RMA',0,0,[7,11.6,81.4]],
+      ['S','2026-12-21','21:00','ATH','BET',0,0,[49.8,25.1,25.1]],
+      ['S','2027-01-02','14:00','RVC','ATM',0,0,[20.9,24.1,55]],
+      ['S','2027-01-02','16:15','LEV','VCF',0,0,[36.8,28,35.2]],
+      ['S','2027-01-02','18:30','RSO','OSA',0,0,[57,23.2,19.8]],
+      ['F','2026-12-13','14:00','ATM','VCF',2,2],
+      ['F','2026-12-13','16:15','DEP','ATH',1,1],
+      ['F','2026-12-13','18:30','RSO','GET',2,0],
+      ['F','2026-12-13','21:00','RMA','OSA',5,0],
+      ['F','2026-12-14','21:00','ESP','RCC',1,1],
+      ['F','2026-12-19','14:00','SEV','RAC',4,0],
+      ['F','2026-12-19','16:15','VCF','ESP',0,2],
+      ['F','2026-12-19','18:30','OSA','VIL',1,3],
+      ['F','2026-12-19','21:00','BAR','RSO',3,0],
+      ['F','2026-12-20','14:00','RVC','MCF',3,2]
+    ]
+  },
+  {
+    id: 'premier', name: 'Premier League', country: 'Inglaterra',
+    teams: {ARS:'Arsenal',MCI:'Man. City',BRI:'Brighton',LFC:'Liverpool',LEE:'Leeds',BRE:'Brentford',NEW:'Newcastle',HUL:'Hull City',CFC:'Chelsea',BOU:'Bournemouth',AVL:'Aston Villa',TOT:'Tottenham',NFO:'Nott. Forest',EVE:'Everton',COV:'Coventry',CRY:'Crystal Palace',FUL:'Fulham',SUN:'Sunderland',IPS:'Ipswich',MUN:'Man. United'},
+    table: [['ARS',10,4,1,34],['MCI',9,4,3,31],['BRI',9,3,4,30],['LFC',8,5,3,29],['LEE',7,6,3,27],['BRE',6,7,3,25],['NEW',7,4,5,25],['HUL',6,6,4,24],['CFC',7,2,6,23],['BOU',6,5,5,23],['AVL',5,7,3,22],['TOT',5,5,6,20],['NFO',4,6,6,18],['EVE',4,6,6,18],['COV',5,1,10,16],['CRY',4,2,10,14],['FUL',2,7,7,13],['SUN',3,4,9,13],['IPS',3,3,10,12],['MUN',2,5,8,11]],
+    games: [
+      ['L','2026-12-20','15:00','BRI','IPS',2,0,"60'"],
+      ['L','2026-12-20','15:00','NFO','EVE',1,0,"55'"],
+      ['L','2026-12-20','15:00','SUN','CRY',1,2,"59'"],
+      ['S','2026-12-20','17:30','ARS','MUN',0,0,[70.2,16.8,13]],
+      ['S','2026-12-21','21:00','CFC','AVL',0,0,[46,25,29]],
+      ['S','2026-12-26','13:30','AVL','LEE',0,0,[41.5,27.3,31.2]],
+      ['S','2026-12-26','16:00','EVE','SUN',0,0,[53.1,26.5,20.4]],
+      ['S','2026-12-26','16:00','FUL','BRI',0,0,[26.4,26.5,47.1]],
+      ['S','2026-12-26','16:00','IPS','BRE',0,0,[22.5,23.8,53.7]],
+      ['S','2026-12-26','16:00','TOT','BOU',0,0,[45.5,26.3,28.2]],
+      ['S','2026-12-26','18:30','HUL','LFC',0,0,[17.1,21.1,61.8]],
+      ['F','2026-12-13','15:00','ARS','BOU',4,1],
+      ['F','2026-12-13','15:00','BRI','EVE',2,1],
+      ['F','2026-12-13','15:00','SUN','NFO',2,2],
+      ['F','2026-12-13','17:30','COV','AVL',0,6],
+      ['F','2026-12-13','20:00','CRY','MUN',2,1],
+      ['F','2026-12-14','21:00','HUL','TOT',2,0],
+      ['F','2026-12-19','13:30','BRE','NEW',1,4],
+      ['F','2026-12-19','16:00','BOU','COV',1,1],
+      ['F','2026-12-19','16:00','LEE','FUL',3,0],
+      ['F','2026-12-19','16:00','MCI','HUL',2,1],
+      ['F','2026-12-19','18:30','LFC','TOT',2,1]
+    ]
+  },
+  {
+    id: 'seriea', name: 'Serie A', country: 'Italia',
+    teams: {LAZ:'Lazio',INT:'Inter',ACM:'Milan',ROM:'Roma',COM:'Como',JUV:'Juventus',FRO:'Frosinone',BFC:'Bologna',ATA:'Atalanta',NAP:'Napoli',TOR:'Torino',MON:'Monza',GEN:'Genoa',CAG:'Cagliari',SAS:'Sassuolo',LEC:'Lecce',FIO:'Fiorentina',VEN:'Venezia',PAR:'Parma',UDI:'Udinese'},
+    table: [['LAZ',13,3,0,42],['INT',11,4,1,37],['ACM',10,5,1,35],['ROM',10,3,3,33],['COM',10,3,3,33],['JUV',8,3,5,27],['FRO',8,3,5,27],['BFC',7,4,5,25],['ATA',6,4,5,22],['NAP',5,5,5,20],['TOR',5,4,7,19],['MON',5,2,9,17],['GEN',5,2,8,17],['CAG',5,2,9,17],['SAS',4,3,9,15],['LEC',4,1,11,13],['FIO',3,3,10,12],['VEN',3,3,10,12],['PAR',3,2,11,11],['UDI',2,3,10,9]],
+    games: [
+      ['L','2026-12-20','15:00','TOR','CAG',2,0,"59'"],
+      ['L','2026-12-20','15:00','VEN','MON',1,1,"60'"],
+      ['S','2026-12-20','18:00','GEN','UDI',0,0,[42.8,30.7,26.5]],
+      ['S','2026-12-20','20:45','ATA','NAP',0,0,[38.5,24.8,36.7]],
+      ['S','2027-01-02','12:30','CAG','GEN',0,0,[34.4,30.9,34.7]],
+      ['S','2027-01-02','15:00','FIO','LAZ',0,0,[33.4,26,40.6]],
+      ['S','2027-01-02','15:00','TOR','VEN',0,0,[41.4,28.1,30.5]],
+      ['S','2027-01-02','18:00','ROM','FRO',0,0,[70,15.5,14.5]],
+      ['S','2027-01-02','20:45','MON','ACM',0,0,[20.1,24.5,55.4]],
+      ['S','2027-01-03','12:30','INT','SAS',0,0,[79.3,12.4,8.3]],
+      ['F','2026-12-13','12:30','LAZ','ROM',2,1],
+      ['F','2026-12-13','15:00','INT','TOR',3,3],
+      ['F','2026-12-13','18:00','PAR','FIO',1,0],
+      ['F','2026-12-13','20:45','NAP','ACM',1,1],
+      ['F','2026-12-14','18:30','ATA','GEN',3,0],
+      ['F','2026-12-14','20:45','JUV','MON',1,2],
+      ['F','2026-12-18','18:30','FRO','LAZ',2,6],
+      ['F','2026-12-18','20:45','LEC','INT',1,5],
+      ['F','2026-12-19','15:00','SAS','PAR',4,1],
+      ['F','2026-12-19','18:00','ACM','COM',1,1],
+      ['F','2026-12-19','20:45','ROM','JUV',0,3],
+      ['F','2026-12-20','12:30','FIO','BFC',1,3]
+    ]
+  },
+  {
+    id: 'bundesliga', name: 'Bundesliga', country: 'Alemania',
+    teams: {LEV:'Leverkusen',SCF:'Friburgo',BVB:'Dortmund',BMU:'Bayern',RBL:'Leipzig',FCA:'Augsburgo',SVE:'Elversberg',SGE:'Eintracht',SVW:'Werder',KOE:'Colonia',M05:'Mainz',VFB:'Stuttgart',HSV:'Hamburgo',TSG:'Hoffenheim',PAD:'Paderborn',SCH:'Schalke',UNI:'Unión Berlín',BMG:'Gladbach'},
+    table: [['LEV',10,1,3,31],['SCF',9,3,2,30],['BVB',9,3,2,30],['BMU',8,5,1,29],['RBL',8,1,5,25],['FCA',6,3,5,21],['SVE',6,2,6,20],['SGE',5,5,4,20],['SVW',5,4,5,19],['KOE',4,5,5,17],['M05',5,2,7,17],['VFB',5,2,7,17],['HSV',5,2,7,17],['TSG',5,1,7,16],['PAD',3,4,7,13],['SCH',2,4,7,10],['UNI',1,4,8,7],['BMG',1,3,9,6]],
+    games: [
+      ['L','2026-12-20','15:30','SCF','VFB',1,0,'Descanso'],
+      ['S','2026-12-20','17:30','UNI','TSG',0,0,[23.6,21.8,54.6]],
+      ['S','2026-12-20','19:30','SCH','BMG',0,0,[39.3,26.3,34.4]],
+      ['S','2027-01-08','20:30','BVB','M05',0,0,[57.8,21.8,20.4]],
+      ['S','2027-01-09','15:30','VFB','FCA',0,0,[52.4,21.4,26.2]],
+      ['S','2027-01-09','15:30','TSG','SVE',0,0,[56.7,20.8,22.5]],
+      ['S','2027-01-09','15:30','SGE','SCH',0,0,[60.1,20.7,19.2]],
+      ['S','2027-01-09','15:30','KOE','SCF',0,0,[31.9,26.2,41.9]],
+      ['F','2026-12-12','15:30','BVB','FCA',4,2],
+      ['F','2026-12-12','15:30','VFB','UNI',2,1],
+      ['F','2026-12-12','15:30','KOE','RBL',4,1],
+      ['F','2026-12-12','15:30','PAD','SVE',1,4],
+      ['F','2026-12-12','18:30','BMG','SGE',2,2],
+      ['F','2026-12-13','15:30','M05','SCF',1,4],
+      ['F','2026-12-13','17:30','TSG','BMU',3,1],
+      ['F','2026-12-13','19:30','SVW','LEV',0,3],
+      ['F','2026-12-18','20:30','BMU','SVW',2,0],
+      ['F','2026-12-19','15:30','LEV','SGE',4,1],
+      ['F','2026-12-19','15:30','FCA','PAD',3,2],
+      ['F','2026-12-19','15:30','M05','KOE',2,2],
+      ['F','2026-12-19','15:30','SVE','HSV',1,1],
+      ['F','2026-12-19','18:30','RBL','BVB',2,0]
+    ]
+  },
+  {
+    id: 'ligue1', name: 'Ligue 1', country: 'Francia',
+    teams: {PSG:'PSG',OLM:'Marsella',PAR:'Paris FC',OL:'Lyon',ASM:'Mónaco',REN:'Rennes',LIL:'Lille',FCL:'Lorient',STB:'Brest',RCL:'Lens',NIC:'Niza',TFC:'Toulouse',MAN:'Le Mans',EST:'Troyes',RCS:'Estrasburgo',AUX:'Auxerre',ANG:'Angers',HAC:'Le Havre'},
+    table: [['PSG',11,2,1,35],['OLM',9,0,5,26],['PAR',7,3,4,24],['OL',7,2,5,23],['ASM',6,5,3,23],['REN',7,2,5,23],['LIL',6,4,4,22],['FCL',6,4,4,22],['STB',6,3,5,21],['RCL',6,2,6,20],['NIC',6,2,6,20],['TFC',4,6,4,18],['MAN',3,6,5,15],['EST',4,2,8,14],['RCS',4,1,9,13],['AUX',3,4,7,13],['ANG',3,2,9,11],['HAC',2,2,10,8]],
+    games: [
+      ['S','2027-01-02','17:00','STB','OLM',0,0,[36.1,26.8,37.1]],
+      ['S','2027-01-02','21:00','FCL','AUX',0,0,[55,25.3,19.7]],
+      ['S','2027-01-02','21:00','ASM','NIC',0,0,[48.9,25.4,25.7]],
+      ['S','2027-01-02','21:00','TFC','ANG',0,0,[64,20.1,15.9]],
+      ['S','2027-01-02','21:00','EST','REN',0,0,[26.5,25.2,48.3]],
+      ['S','2027-01-03','15:00','MAN','OL',0,0,[24.2,26.4,49.4]],
+      ['S','2027-01-03','17:15','LIL','RCS',0,0,[48.4,26.8,24.8]],
+      ['S','2027-01-03','17:15','PAR','HAC',0,0,[71.4,17.1,11.5]],
+      ['F','2026-12-06','15:00','EST','OL',1,2],
+      ['F','2026-12-06','17:15','REN','STB',4,3],
+      ['F','2026-12-06','20:45','OLM','NIC',1,0],
+      ['F','2026-12-11','20:45','AUX','TFC',1,1],
+      ['F','2026-12-12','17:15','PSG','PAR',2,0],
+      ['F','2026-12-12','20:45','ANG','RCS',1,0],
+      ['F','2026-12-12','20:45','STB','EST',0,1],
+      ['F','2026-12-12','20:45','HAC','MAN',2,0],
+      ['F','2026-12-12','20:45','NIC','RCL',1,2],
+      ['F','2026-12-13','15:00','FCL','LIL',2,0],
+      ['F','2026-12-13','17:15','REN','ASM',4,2],
+      ['F','2026-12-13','20:45','OL','OLM',1,2]
+    ]
+  }
+];
+
+const MES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const DIA = ['dom','lun','mar','mié','jue','vie','sáb'];
+const $ = (id) => document.getElementById(id);
+const byId = (id) => LEAGUES.find((l) => l.id === id) || LEAGUES[0];
+
+function fmtDay(iso) {
+  const d = new Date(iso + 'T00:00:00Z');
+  const y = d.getUTCFullYear() !== 2026 ? ' ' + d.getUTCFullYear() : '';
+  return DIA[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MES[d.getUTCMonth()] + y;
+}
+const pct = (n) => (Math.round(n) + '%');
+
+function renderBand() {
+  const items = [];
+  LEAGUES.forEach((lg) => lg.games.filter((g) => g[0] === 'L').forEach((g) => items.push({ lg, g })));
+  if (!items.length) { $('band').hidden = true; return; }
+  $('band').innerHTML =
+    '<h2><span class="dot"></span>En juego a las 16:20</h2><div class="live-grid">' +
+    items.map(({ lg, g }) =>
+      '<button type="button" class="live-card" data-go="' + lg.id + '" data-view="matches">' +
+        '<span class="live-meta"><span>' + lg.name + '</span><span class="min">' + g[7] + '</span></span>' +
+        '<span class="live-row"><span>' + lg.teams[g[3]] + '</span><b>' + g[5] + '</b></span>' +
+        '<span class="live-row"><span>' + lg.teams[g[4]] + '</span><b>' + g[6] + '</b></span>' +
+      '</button>'
+    ).join('') + '</div>';
+}
+
+function renderTabs(active) {
+  $('tabs').innerHTML = LEAGUES.map((l) =>
+    '<button type="button" role="tab" class="league-tab" data-go="' + l.id + '" aria-selected="' + (l.id === active) + '">' + l.name + '</button>'
+  ).join('');
+}
+
+function renderTable(lg) {
+  const n = lg.table.length;
+  const rows = lg.table.map((r, i) => {
+    const cls = i < 4 ? 'top' : (i >= n - 3 ? 'bot' : '');
+    return '<tr class="' + cls + '"><td class="pos">' + (i + 1) + '</td><td>' + lg.teams[r[0]] + '</td>' +
+      '<td>' + (r[1] + r[2] + r[3]) + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td><td class="pts">' + r[4] + '</td></tr>';
+  }).join('');
+  $('p-table').innerHTML =
+    '<div class="sec"><h3>Clasificación</h3><div class="table-wrap"><table>' +
+    '<thead><tr><th scope="col">#</th><th scope="col">Equipo</th><th scope="col"><abbr title="Partidos jugados">PJ</abbr></th><th scope="col"><abbr title="Ganados">G</abbr></th><th scope="col"><abbr title="Empatados">E</abbr></th><th scope="col"><abbr title="Perdidos">P</abbr></th><th scope="col"><abbr title="Puntos">Pts</abbr></th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table></div>' +
+    '<p class="legend"><span><i style="background:var(--accent)"></i>Cuatro primeros</span><span><i style="background:var(--live)"></i>Tres últimos</span></p></div>';
+}
+
+function matchRow(lg, g) {
+  const [type, , time, h, a, hs, as, extra] = g;
+  const name = (k) => lg.teams[k];
+  let t, s, cls = '', hCls = '', aCls = '', prob = '';
+  if (type === 'F') {
+    t = 'Final'; s = hs + ' - ' + as;
+    if (hs > as) hCls = 'win'; else if (as > hs) aCls = 'win';
+  } else if (type === 'L') {
+    t = extra; s = hs + ' - ' + as; cls = 'live';
+  } else {
+    t = time; s = 'vs'; cls = 'sched';
+    if (extra) {
+      prob = '<div class="prob" role="img" aria-label="Probabilidad de victoria: ' + name(h) + ' ' + pct(extra[0]) + ', empate ' + pct(extra[1]) + ', ' + name(a) + ' ' + pct(extra[2]) + '">' +
+        '<div class="bar"><span class="ph" style="width:' + extra[0] + '%"></span><span class="pd" style="width:' + extra[1] + '%"></span><span class="pa" style="width:' + extra[2] + '%"></span></div>' +
+        '<small><span>' + pct(extra[0]) + '</span><span>' + pct(extra[1]) + '</span><span>' + pct(extra[2]) + '</span></small></div>';
+    }
+  }
+  return '<div class="m ' + cls + '"><span class="t">' + t + '</span><span class="h ' + hCls + '">' + name(h) + '</span><span class="s">' + s + '</span><span class="a ' + aCls + '">' + name(a) + '</span>' + prob + '</div>';
+}
+
+function group(lg, list) {
+  const days = [];
+  list.forEach((g) => {
+    let d = days.find((x) => x.day === g[1]);
+    if (!d) { d = { day: g[1], items: [] }; days.push(d); }
+    d.items.push(g);
+  });
+  return days.map((d) =>
+    '<div class="day">' + fmtDay(d.day) + '</div><div class="matches">' + d.items.map((g) => matchRow(lg, g)).join('') + '</div>'
+  ).join('');
+}
+
+function renderMatches(lg) {
+  const key = (g) => g[1] + g[2];
+  const live = lg.games.filter((g) => g[0] === 'L');
+  const next = lg.games.filter((g) => g[0] === 'S').sort((x, y) => key(x).localeCompare(key(y)));
+  const done = lg.games.filter((g) => g[0] === 'F').sort((x, y) => key(y).localeCompare(key(x)));
+  let html = '';
+  if (live.length) html += '<div class="sec"><h3 class="live-title"><span class="dot"></span>En juego</h3><div class="matches">' + live.map((g) => matchRow(lg, g)).join('') + '</div></div>';
+  if (next.length) html += '<div class="sec"><h3>Próximos</h3><p class="hint">Barra: probabilidad de victoria del local, empate y visitante.</p>' + group(lg, next) + '</div>';
+  if (done.length) html += '<div class="sec"><h3>Resultados</h3>' + group(lg, done) + '</div>';
+  $('p-matches').innerHTML = html;
+}
+
+let view = 'table';
+function setView(v) {
+  view = v;
+  $('p-table').classList.toggle('is-off', v !== 'table');
+  $('p-matches').classList.toggle('is-off', v !== 'matches');
+  document.querySelectorAll('#seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+}
+
+function show(id) {
+  const lg = byId(id);
+  renderTabs(lg.id);
+  $('lname').textContent = lg.name;
+  $('lcountry').textContent = lg.country + ' · ' + lg.table.length + ' equipos';
+  renderTable(lg);
+  renderMatches(lg);
+  setView(view);
+}
+
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    if (go.dataset.view) view = go.dataset.view;
+    const id = go.dataset.go;
+    if (location.hash.slice(1) === id) show(id); else location.hash = id;
+    if (go.classList.contains('live-card')) $('tabs').scrollIntoView({ block: 'start' });
+    return;
+  }
+  const sv = e.target.closest('#seg button');
+  if (sv) setView(sv.dataset.v);
+});
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+renderBand();
+show(location.hash.slice(1) || LEAGUES[0].id);
+</script>
+
+</body>
+</html>
